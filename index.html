@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no" />
+  <title>Town Drive</title>
+  <style>
+    :root { --accent:#ffb20e; --glass:rgba(10,16,24,.86); }
+    * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+    html,body { width:100%; height:100%; margin:0; overflow:hidden; background:#8dcaf2; font-family:Arial,sans-serif; }
+    canvas { display:block; width:100%; height:100%; touch-action:none; }
+    #menu { position:fixed; inset:0; z-index:20; display:grid; place-items:center; background:linear-gradient(135deg,#79c8ef 0%,#dcecae 58%,#eb9f55 100%); }
+    #menu::before { content:""; position:absolute; inset:0; background:radial-gradient(circle at 50% 55%,transparent 0 15%,rgba(39,48,65,.18) 75%); }
+    .menu-card { position:relative; width:min(420px,calc(100% - 36px)); padding:32px 24px 28px; text-align:center; border-radius:24px; background:rgba(255,255,255,.78); border:2px solid rgba(255,255,255,.9); box-shadow:0 24px 70px rgba(31,48,61,.28); backdrop-filter:blur(14px); }
+    h1 { margin:0 0 6px; color:#1a2d3c; font-size:clamp(38px,10vw,68px); letter-spacing:-3px; line-height:.9; text-transform:uppercase; }
+    h1 span { color:#d77813; }
+    .subtitle { margin:12px 0 24px; color:#536270; font-weight:700; letter-spacing:2px; }
+    .main-btn,.garage-btn { width:100%; height:64px; border:0; border-radius:14px; color:white; background:#f5a211; font-size:20px; font-weight:900; letter-spacing:1px; cursor:pointer; box-shadow:0 8px 0 #b86809,0 16px 30px rgba(164,98,9,.22); }
+    .main-btn:active { transform:translateY(5px); box-shadow:0 3px 0 #b86809; }
+    .garage-btn { margin-top:14px; height:52px; background:#263845; box-shadow:0 6px 0 #13242f; }
+    #hud { position:fixed; inset:0; z-index:10; pointer-events:none; display:none; }
+    #hudTop { position:absolute; left:20px; right:20px; top:max(16px,env(safe-area-inset-top)); display:flex; justify-content:space-between; }
+    .badge { pointer-events:auto; display:flex; align-items:center; height:44px; padding:0 15px; border-radius:12px; color:white; background:var(--glass); border:1px solid rgba(255,255,255,.12); font-weight:800; box-shadow:0 8px 20px rgba(0,0,0,.12); }
+    #speedBadge { min-width:92px; justify-content:center; font-size:20px; }
+    #speedBadge small { margin-left:5px; font-size:10px; color:#bac7d1; }
+    #hudGarage { cursor:pointer; }
+    #controls { position:absolute; inset:auto 0 max(18px,env(safe-area-inset-bottom)); z-index:11; display:none; justify-content:space-between; padding:0 18px; pointer-events:none; }
+    .pad { display:grid; grid-template-columns:64px 64px; grid-template-rows:64px 64px; gap:8px; pointer-events:auto; }
+    .ctrl { width:64px; height:64px; border-radius:50%; border:2px solid rgba(255,255,255,.16); background:rgba(15,27,36,.72); color:white; backdrop-filter:blur(8px); box-shadow:0 8px 24px rgba(0,0,0,.18); font-size:26px; font-weight:900; touch-action:none; }
+    .ctrl:active,.ctrl.on { background:rgba(245,162,17,.88); transform:scale(.94); }
+    #left { grid-column:1 } #right { grid-column:2 } #up { grid-column:1 } #down { grid-column:2 }
+    #garage { position:fixed; z-index:30; inset:0; display:none; place-items:center; background:rgba(13,21,27,.72); backdrop-filter:blur(12px); }
+    .garage-card { width:min(880px,calc(100% - 24px)); padding:18px; border-radius:20px; background:#edf2f3; }
+    .garage-head { display:flex; align-items:center; justify-content:space-between; margin:0 2px 14px; }
+    .garage-head h2 { margin:0; color:#263845; }
+    #closeGarage { width:42px; height:42px; border:0; border-radius:50%; background:#263845; color:white; font-size:20px; cursor:pointer; }
+    #cars { display:grid; grid-template-columns:repeat(3,1fr); gap:12px; }
+    .car-option { min-width:0; padding:12px; border:2px solid transparent; border-radius:16px; background:white; text-align:center; cursor:pointer; }
+    .car-option.selected { border-color:#f5a211; box-shadow:0 6px 20px rgba(245,162,17,.22); }
+    .car-preview { height:130px; display:grid; place-items:center; }
+    .car-preview svg { width:100%; max-width:210px; }
+    .car-option h3 { margin:4px 0; color:#263845; }
+    .car-option p { margin:0; color:#70808a; font-size:13px; }
+    @media (max-width:600px) {
+      #controls { padding:0 10px; }
+      .pad { grid-template-columns:58px 58px; grid-template-rows:58px 58px; gap:7px; }
+      .ctrl { width:58px; height:58px; }
+      #cars { grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; }
+      .garage-card { padding:10px; }
+      .car-preview { height:100px; } .car-option { padding:7px 4px; }
+      .car-option h3 { font-size:14px; } .car-option p { font-size:10px; }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="game"></canvas>
+  <div id="menu">
+    <div class="menu-card">
+      <h1>TOWN <span>DRIVE</span></h1>
+      <div class="subtitle">ГОРОДСКОЕ ПРИКЛЮЧЕНИЕ</div>
+      <button class="main-btn" id="start">НАЧАТЬ ИГРУ</button>
+      <button class="garage-btn" id="openGarageMenu">ГОРОДСКОЙ ГАРАЖ</button>
+    </div>
+  </div>
+  <div id="hud">
+    <div id="hudTop"><div class="badge">☀️ 14:25</div><div class="badge" id="hudGarage">ГАРАЖ</div><div class="badge" id="speedBadge">0 <small>КМ/Ч</small></div></div>
+  </div>
+  <div id="controls">
+    <div class="pad">
+      <button class="ctrl" id="left" aria-label="Влево">◀</button>
+      <button class="ctrl" id="right" aria-label="Вправо">▶</button>
+      <button class="ctrl" id="up" aria-label="Вперёд">▲</button>
+      <button class="ctrl" id="down" aria-label="Назад">▼</button>
+    </div>
+  </div>
+  <div id="garage">
+    <div class="garage-card">
+      <div class="garage-head"><h2>Выберите машину</h2><button id="closeGarage">✕</button></div>
+      <div id="cars">
+        <div class="car-option selected" data-car="sport"><div class="car-preview"><svg viewBox="0 0 220 130"><ellipse cx="110" cy="109" rx="88" ry="12" fill="#ccd4d7"/><g fill="#1b252b"><circle cx="50" cy="96" r="20"/><circle cx="172" cy="96" r="20"/></g><g fill="#68767d"><circle cx="50" cy="96" r="10"/><circle cx="172" cy="96" r="10"/></g><path d="M22 91l16-35 60-23 65 18 35 38-8 13H31z" fill="#d93636"/><path d="M70 39l31-10 37 12 20 29H58z" fill="#1e2c35"/><path d="M97 31l-5 39M132 40l19 31" stroke="#96adb8" stroke-width="4"/></svg></div><h3>Спорткар</h3><p>Быстрый • Низкий</p></div>
+        <div class="car-option" data-car="offroad"><div class="car-preview"><svg viewBox="0 0 220 130"><ellipse cx="110" cy="111" rx="91" ry="12" fill="#ccd4d7"/><g fill="#1b252b"><circle cx="48" cy="94" r="25"/><circle cx="174" cy="94" r="25"/></g><g fill="#68767d"><circle cx="48" cy="94" r="12"/><circle cx="174" cy="94" r="12"/></g><path d="M24 90l12-48 55-23 68 13 37 57-12 12H35z" fill="#d59b25"/><path d="M66 37l28-10 43 10 27 43H49z" fill="#26343c"/><path d="M96 28l-9 52M140 39l13 41" stroke="#80939b" stroke-width="4"/></svg></div><h3>Внедорожник</h3><p>Мощный • Устойчивый</p></div>
+        <div class="car-option" data-car="pickup"><div class="car-preview"><svg viewBox="0 0 220 130"><ellipse cx="110" cy="111" rx="91" ry="12" fill="#ccd4d7"/><g fill="#1b252b"><circle cx="49" cy="94" r="23"/><circle cx="171" cy="94" r="23"/></g><g fill="#68767d"><circle cx="49" cy="94" r="11"/><circle cx="171" cy="94" r="11"/></g><path d="M18 89l13-38 54-15 54 14 31 39-10 15H29z" fill="#3e7651"/><path d="M40 55l46-16 48 14 10 31H31z" fill="#26343c"/><path d="M139 52l48 10 10 25h-58z" fill="#2f513a"/><path d="M91 43l-5 40M137 50l-5 34" stroke="#829a9c" stroke-width="4"/></svg></div><h3>Пикап</h3><p>Крепкий • Универсальный</p></div>
+      </div>
+    </div>
+  </div>
+<script>
+const canvas=document.getElementById('game'), ctx=canvas.getContext('2d');
+let W=0,H=0,DPR=1,started=false,garageOpen=false;
+const keys={up:false,down:false,left:false,right:false};
+const carTypes={sport:{max:4.8,acc:.13,turn:.034,color:'#d93636'},offroad:{max:3.8,acc:.11,turn:.027,color:'#d59b25'},pickup:{max:4.1,acc:.12,turn:.029,color:'#3e7651'}};
+let carType='sport',x=0,z=8,angle=0,speed=0;
+function resize(){DPR=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;canvas.width=W*DPR;canvas.height=H*DPR;canvas.style.width=W+'px';canvas.style.height=H+'px';ctx.setTransform(DPR,0,0,DPR,0,0)}
+addEventListener('resize',resize);resize();
+function roadCoord(v){return v%20}
+function project(wx,wz){
+  let dx=wx-x,dz=wz-z,c=Math.cos(angle),s=Math.sin(angle);
+  let rx=dx*c-dz*s, rz=dx*s+dz*c;
+  if(rz<2) return {x:0,y:0,scale:0};
+  const f=Math.min(W,H)*.9;
+  const horizon=H*.42;
+  return {x:W/2+(rx/rz)*f,y:horizon+(f/rz)*1.15,scale:f/rz};
+}
+function poly(points,fill,stroke){if(points.some(p=>!p.scale))return;ctx.beginPath();ctx.moveTo(points[0].x,points[0].y);for(let i=1;i<points.length;i++)ctx.lineTo(points[i].x,points[i].y);ctx.closePath();ctx.fillStyle=fill;ctx.fill();if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=1;ctx.stroke()}}
+function drawRoad(){
+  const sky=ctx.createLinearGradient(0,0,0,H*.48);sky.addColorStop(0,'#83c8ed');sky.addColorStop(1,'#d7e6bf');ctx.fillStyle=sky;ctx.fillRect(0,0,W,H);
+  ctx.fillStyle='#85b56b';ctx.fillRect(0,H*.42,W,H*.58);
+  const gx=Math.floor(x/20),gz=Math.floor(z/20);
+  for(let i=gx-7;i<=gx+7;i++)for(let j=gz-7;j<=gz+7;j++){
+    const wx=i*20,wz=j*20;
+    // Intersecting asphalt streets, softly edged with pale curbs.
+    for(const [x1,z1,x2,z2] of [[wx-2.7,wz-10,wx+2.7,wz+10],[wx-10,wz-2.7,wx+10,wz+2.7]]){
+      poly([project(x1,z1),project(x2,z1),project(x2,z2),project(x1,z2)],'#596064');
+    }
+    // short center dashes on each street segment
+    for(const [a,b,c,d] of [[wx,wz-8,wx,wz-4],[wx,wz+4,wx,wz+8],[wx-8,wz,wx-4,wz],[wx+4,wz,wx+8,wz]]){
+      const p1=project(a,b),p2=project(c,d);ctx.strokeStyle='#ded9b5';ctx.lineWidth=Math.max(1,Math.min(3,p1.scale*.025));ctx.beginPath();ctx.moveTo(p1.x,p1.y);ctx.lineTo(p2.x,p2.y);ctx.stroke();
+    }
+  }
+  // warm curb reflectors along the closest road edges
+  for(let d=-1;d<=1;d+=2){for(let n=1;n<14;n++){const p=project(x+d*3.1,z+n*4);if(p.y>H*.42&&p.y<H&&p.scale<70){ctx.fillStyle='#ffd38a';ctx.beginPath();ctx.arc(p.x,p.y,Math.min(3,p.scale*.035),0,Math.PI*2);ctx.fill()}}}
+}
+function drawHouse(wx,wz,kind=0){
+  const x0=wx,z0=wz; const c=kind%2?'#b87553':'#d69d67';
+  const p=project(x0,z0),s=p.scale*.12;if(s<2||s>180||p.y>H*1.1)return;
+  ctx.save();ctx.translate(p.x,p.y);ctx.scale(s,s);
+  ctx.fillStyle='#6f3f2e';ctx.fillRect(-10,-15,20,15);
+  ctx.fillStyle=c;ctx.fillRect(-9,-12,18,12);
+  ctx.fillStyle='#9e5a43';ctx.fillRect(-9,-16,18,5);
+  ctx.fillStyle='#dce8e8';ctx.fillRect(-6,-8,4,5);ctx.fillRect(3,-8,4,5);
+  ctx.fillStyle='#4d352d';ctx.fillRect(-2,-5,4,5);
+  if(kind===2){ctx.fillStyle=c;ctx.fillRect(-9,-24,18,9);ctx.fillStyle='#dce8e8';ctx.fillRect(-6,-21,4,4);ctx.fillRect(3,-21,4,4)}
+  ctx.restore();
+}
+function drawShop(wx,wz){
+  const p=project(wx,wz),s=p.scale*.16;if(s<3||s>180||p.y>H*1.1)return;
+  ctx.save();ctx.translate(p.x,p.y);ctx.scale(s,s);
+  ctx.fillStyle='#e7bd75';ctx.fillRect(-12,-14,24,14);ctx.fillStyle='#b54c38';ctx.fillRect(-13,-18,26,5);
+  ctx.fillStyle='#dceff1';ctx.fillRect(-8,-10,5,6);ctx.fillRect(3,-10,6,6);ctx.fillStyle='#5b4036';ctx.fillRect(-2,-6,4,6);
+  ctx.restore();
+}
+function drawTree(wx,wz){const p=project(wx,wz),s=p.scale*.12;if(s<2||s>100)return;ctx.fillStyle='#71472d';ctx.fillRect(p.x-s*.12,p.y-s*1.3,s*.24,s*.9);ctx.fillStyle='#4f9a54';ctx.beginPath();ctx.arc(p.x,p.y-s*1.45,s*.58,0,7);ctx.fill();ctx.fillStyle='#65ad5d';ctx.beginPath();ctx.arc(p.x-s*.28,p.y-s*1.55,s*.42,0,7);ctx.fill()}
+function drawCar(){
+  const type=carTypes[carType];
+  ctx.save();ctx.translate(W/2,H*.72);
+  const scale=Math.min(W,H)/430;
+  ctx.scale(scale,scale);
+  ctx.fillStyle='rgba(0,0,0,.24)';ctx.beginPath();ctx.ellipse(0,24,58,16,0,0,7);ctx.fill();
+  ctx.fillStyle='#172126';ctx.fillRect(-45,6,18,30);ctx.fillRect(27,6,18,30);
+  ctx.fillStyle=type.color;ctx.beginPath();ctx.moveTo(-50,18);ctx.quadraticCurveTo(-44,-22,-20,-32);ctx.lineTo(20,-32);ctx.quadraticCurveTo(44,-22,50,18);ctx.lineTo(45,27);ctx.lineTo(-45,27);ctx.closePath();ctx.fill();
+  ctx.fillStyle='#263944';ctx.beginPath();ctx.moveTo(-25,-26);ctx.lineTo(-13,-48);ctx.lineTo(14,-48);ctx.lineTo(28,-26);ctx.closePath();ctx.fill();
+  ctx.fillStyle='#9eb1b8';ctx.beginPath();ctx.moveTo(-21,-28);ctx.lineTo(-10,-43);ctx.lineTo(10,-43);ctx.lineTo(23,-28);ctx.closePath();ctx.fill();
+  ctx.fillStyle='#fff5c4';ctx.fillRect(-42,-4,10,5);ctx.fillRect(32,-4,10,5);
+  ctx.restore();
+}
+function update(){
+  if(started&&!garageOpen){const t=carTypes[carType];if(keys.up)speed+=t.acc;if(keys.down)speed-=t.acc*.8;if(!keys.up&&!keys.down)speed*=.94;speed=Math.max(-t.max*.45,Math.min(t.max,speed));if(Math.abs(speed)>.02){if(keys.left)angle-=t.turn*(speed<0?-1:1);if(keys.right)angle+=t.turn*(speed<0?-1:1)}x+=Math.sin(angle)*speed*.06;z+=Math.cos(angle)*speed*.06}
+  document.getElementById('speedBadge').innerHTML=Math.round(Math.abs(speed)*18)+' <small>КМ/Ч</small>';
+}
+function render(){update();drawRoad();
+  const gx=Math.floor(x/20),gz=Math.floor(z/20);
+  // Small neighborhood blocks scroll naturally as the car explores town.
+  for(let i=gx-3;i<=gx+3;i++)for(let j=gz-3;j<=gz+3;j++){
+    const bx=i*20,bz=j*20;
+    drawHouse(bx-7,bz-7,(i+j)%3===0?2:Math.abs(i*7+j*3)%2);
+    drawHouse(bx+7,bz+7,(i-j)%4===0?2:Math.abs(i*5-j*9)%2);
+    drawTree(bx-10,bz+3);drawTree(bx+10,bz-3);
+    if(((i*13+j*7)%7+7)%7===0)drawShop(bx-7,bz+7);
+  }
+  drawCar();requestAnimationFrame(render)}
+render();
+function openGarage(v=true){garageOpen=v;document.getElementById('garage').style.display=v?'grid':'none'}
+function begin(){started=true;document.getElementById('menu').style.display='none';document.getElementById('hud').style.display='block';document.getElementById('controls').style.display='flex'}
+document.getElementById('start').onclick=begin;
+document.getElementById('openGarageMenu').onclick=()=>openGarage(true);
+document.getElementById('hudGarage').onclick=()=>openGarage(true);
+document.getElementById('closeGarage').onclick=()=>openGarage(false);
+document.querySelectorAll('.car-option').forEach(el=>el.onclick=()=>{document.querySelectorAll('.car-option').forEach(x=>x.classList.remove('selected'));el.classList.add('selected');carType=el.dataset.car});
+addEventListener('keydown',e=>{const k={ArrowUp:'up',KeyW:'up',ArrowDown:'down',KeyS:'down',ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right'}[e.code];if(k){keys[k]=true;e.preventDefault()}});
+addEventListener('keyup',e=>{const k={ArrowUp:'up',KeyW:'up',ArrowDown:'down',KeyS:'down',ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right'}[e.code];if(k)keys[k]=false});
+['up','down','left','right'].forEach(k=>{const el=document.getElementById(k);const on=e=>{e.preventDefault();keys[k]=true;el.classList.add('on')};const off=e=>{e.preventDefault();keys[k]=false;el.classList.remove('on')};el.addEventListener('pointerdown',on);el.addEventListener('pointerup',off);el.addEventListener('pointercancel',off);el.addEventListener('pointerleave',off)});
+</script>
+</body>
+</html>
